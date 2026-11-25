@@ -10,7 +10,7 @@
 
 </div>
 
-**VITA-WAM** learns a starting point for action generation from the camera views, language instruction, and robot state. During training, flow latent alignment brings this observation representation closer to the demonstrated action in latent space. The resulting flow is simple enough for the policy to generate an action chunk in a single integration step. In the paper’s one-step evaluation, VITA-WAM achieved 98.70% success on LIBERO and 70.80% on LIBERO-Plus at 55.67 ms inference latency.
+VITA-WAM is a world action model whose action model uses **VITA flow matching** to jointly learn source and target representations. The source encodes visual observations, language instructions, and proprioception, while the target encodes demonstrated action chunks. With task context encoded in the source, the action model needs no additional conditioning at each ODE step. During training, **Flow Latent Alignment (FLA)** encourages the source and target manifolds to align, simplifying transport between them. With a single ODE step, VITA-WAM achieves a compiled inference latency of **55.67 ms per action chunk** on a single NVIDIA RTX 4090 and overall success rates of **98.85% on LIBERO-40** and **70.80% on LIBERO-Plus**.
 
 <div align="center">
   <img src="assets/vita-flow-manifold-alignment.png" alt="Figure 1 from VITA-WAM. Conventional flow matching transports Gaussian noise to actions. VITA flow matching jointly learns and aligns the source and target manifolds to simplify the transport paths." width="85%">
@@ -24,7 +24,8 @@
 - [File Structure](#file-structure)
 - [Environment Setup](#environment-setup)
 - [Model Preparation](#model-preparation)
-- [Inference with Released Checkpoints](#inference-with-released-checkpoints)
+- [Released Checkpoints](#released-checkpoints)
+- [Evaluation](#evaluation)
 - [Acknowledgments](#acknowledgments)
 - [BibTeX](#bibtex)
 
@@ -58,8 +59,6 @@ pip install torch==2.7.1+cu128 torchvision==0.22.1+cu128 --extra-index-url https
 pip install -e .
 ```
 
-For rollouts, install the dependencies and assets for the chosen simulator. Use separate environments for LIBERO and LIBERO-Plus. [Simulator setup](docs/setup.md)
-
 ## Model Preparation
 
 Set the directory for the Wan VAE, UMT5 encoder, and tokenizer. The trained policy checkpoint supplies both transformer backbones.
@@ -70,42 +69,60 @@ export DIFFSYNTH_MODEL_BASE_PATH="$PWD/checkpoints"
 export DIFFSYNTH_DOWNLOAD_SOURCE=huggingface
 ```
 
-**VITA-WAM policy checkpoints.** Place the step-20,000 checkpoint for the policy you want to evaluate at the path below. Both statistics files are included in the repository. The public Google Drive download link is pending. The evaluator uses the matching statistics automatically. [Checkpoint provenance](docs/provenance.md)
+The first evaluation run downloads any missing Wan assets into this directory. Both profiles reuse them.
 
-| Profile | Checkpoint path | Normalization statistics |
-|---|---|---|
-| `k1` (default) | `checkpoints/k1/step_020000.pt` | `configs/stats/k1.json` |
-| `k2` | `checkpoints/k2/step_020000.pt` | `configs/stats/k2.json` |
+## Released Checkpoints
 
-## Inference with Released Checkpoints
+The K=1 and K=2 policy checkpoints from step 20,000 and their normalization statistics are hosted on Hugging Face. Both policies support LIBERO and LIBERO-Plus. [AnchorZ/VITA-WAM](https://huggingface.co/AnchorZ/VITA-WAM)
+
+From the repository root, download both profiles. While the model repository is private, sign in first with `huggingface-cli login` using an account with read access.
+
+```bash
+mkdir -p checkpoints
+huggingface-cli download AnchorZ/VITA-WAM \
+  --include 'k1/*' 'k2/*' \
+  --local-dir checkpoints
+```
+
+The downloaded policy files have the following layout:
+
+```text
+checkpoints/
+├── k1/
+│   ├── step_020000.pt
+│   └── dataset_stats.json
+└── k2/
+    ├── step_020000.pt
+    └── dataset_stats.json
+```
+
+To download only the default K=1 policy, use `--include 'k1/*'`. The evaluator selects the matching normalization statistics from the release checkout.
+
+## Evaluation
+
+LIBERO and LIBERO-Plus use separate Conda environments to isolate their simulator dependencies. Complete the one-time setup for the benchmark you want to run. The evaluation launcher automatically selects the matching environment. [Setup instructions](docs/setup.md)
 
 ### LIBERO
 
-To check a K=1 installation, run one episode in each of the four vanilla LIBERO suites.
+Evaluate K=1 across all 40 tasks with 50 trials per task.
 
 ```bash
-conda activate vitawam
-export LIBERO_CONFIG_PATH="$PWD/.simulators/libero"
-python scripts/evaluate.py libero --profile k1 \
+bash scripts/evaluate.sh libero --profile k1 \
   --checkpoint checkpoints/k1/step_020000.pt \
-  --output results/libero-k1-smoke --smoke
+  --output results/libero-k1-full
 ```
 
 ### LIBERO-Plus
 
-In the configured Plus environment, run one task from each of the seven perturbation categories.
+Evaluate K=1 across all 10,030 task variants with one trial per variant.
 
 ```bash
-conda activate vita-plus
-export LIBERO_CONFIG_PATH="$PWD/.simulators/plus"
-export MAGICK_HOME="$CONDA_PREFIX"
-export LD_LIBRARY_PATH="$MAGICK_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-python scripts/evaluate.py libero-plus --profile k1 \
+bash scripts/evaluate.sh libero-plus --profile k1 \
   --checkpoint checkpoints/k1/step_020000.pt \
-  --output results/libero-plus-k1-smoke --smoke
+  --output results/libero-plus-k1-full
 ```
 
-For either benchmark, omit `--smoke` and choose a fresh output directory to run the full evaluation. For K=2, pass `--profile k2` and its checkpoint. [Evaluation protocol and output format](docs/evaluation.md)
+For K=2, use `--profile k2`, select `checkpoints/k2/step_020000.pt`, and choose a separate output directory.
 
 ## Acknowledgments
 
