@@ -1,0 +1,1 @@
+"""VITA-WAM checkpoint inference."""
