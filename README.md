@@ -100,9 +100,15 @@ To download only the default K=1 policy, use `--include 'k1/*'`. The evaluator s
 
 ## Evaluation
 
-LIBERO and LIBERO-Plus use separate Conda environments to isolate their simulator dependencies. Complete the one-time setup for the benchmark you want to run. The evaluation launcher automatically selects the matching environment. [Setup instructions](docs/setup.md)
+LIBERO and LIBERO-Plus use separate Conda environments to isolate their simulator dependencies. Run the setup command for each benchmark once. The evaluation launcher then selects the matching environment automatically.
 
 ### LIBERO
+
+One-time setup:
+
+```bash
+bash scripts/setup/install_libero.sh
+```
 
 Evaluate K=1 across all 40 tasks with 50 trials per task.
 
@@ -113,6 +119,12 @@ bash scripts/evaluate.sh libero --profile k1 \
 ```
 
 ### LIBERO-Plus
+
+One-time setup:
+
+```bash
+bash scripts/setup/install_libero_plus.sh
+```
 
 Evaluate K=1 across all 10,030 task variants with one trial per variant.
 

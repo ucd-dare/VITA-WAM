@@ -2,41 +2,18 @@
 
 Use Linux x86-64, Python 3.11, and the CUDA 12.8 PyTorch build. Policy rollouts require a BF16-capable NVIDIA GPU and EGL. LIBERO and LIBERO-Plus both provide the `libero.libero` module. Use one Python environment per simulator and run the commands from the release checkout.
 
-## Vanilla LIBERO
+## Simulator installation
 
-```bash
-conda create -y -n vitawam -c conda-forge python=3.11 pip
-conda activate vitawam
-python -m pip install torch==2.7.1+cu128 torchvision==0.22.1+cu128 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -e . -r requirements/eval.txt
-git clone https://github.com/Lifelong-Robot-Learning/LIBERO.git third_party/LIBERO
-git -C third_party/LIBERO checkout --detach ':/^Add support for dataset download from huggingface'
-python scripts/setup_simulator.py third_party/LIBERO --config .simulators/libero
-export LIBERO_CONFIG_PATH="$PWD/.simulators/libero"
-python -m pip check
-```
+From the inference checkout, run the installer for each benchmark you intend to evaluate. The scripts use Conda, Git, and, for Plus, `unzip`.
 
-The selected vanilla snapshot is the March 15, 2025 change adding Hugging Face dataset download. The setup script registers the source checkout in the active environment and writes its asset paths. Export the corresponding `LIBERO_CONFIG_PATH` in each new shell.
+| Benchmark | One-time command | Conda environment |
+|---|---|---|
+| LIBERO | `bash scripts/setup/install_libero.sh` | `vitawam` |
+| LIBERO-Plus | `bash scripts/setup/install_libero_plus.sh` | `vita-plus` |
 
-## LIBERO-Plus
+Each installer creates the named environment if needed, installs the inference package and simulator dependencies, checks out the benchmark revision used by the release, and registers its paths under `.simulators/`. The Plus installer also installs ImageMagick and extracts the official perturbation assets. A prepared asset directory is reused on subsequent runs.
 
-```bash
-conda create -y -n vita-plus -c conda-forge python=3.11 pip imagemagick
-conda activate vita-plus
-export MAGICK_HOME="$CONDA_PREFIX"
-export LD_LIBRARY_PATH="$MAGICK_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-python -m pip install torch==2.7.1+cu128 torchvision==0.22.1+cu128 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -e . -r requirements/plus.txt
-git clone https://github.com/sylvestf/LIBERO-plus.git third_party/LIBERO-plus
-git -C third_party/LIBERO-plus checkout --detach ':/^update task_classification.json with difficulty label'
-huggingface-cli download Sylvest/LIBERO-plus assets.zip --repo-type dataset --local-dir data/libero-plus
-unzip -q data/libero-plus/assets.zip -d third_party/LIBERO-plus/libero/libero
-python scripts/setup_simulator.py third_party/LIBERO-plus --config .simulators/plus
-export LIBERO_CONFIG_PATH="$PWD/.simulators/plus"
-python -m pip check
-```
-
-The Plus source is the January 21, 2026 task-classification revision. Confirm that `third_party/LIBERO-plus/libero/libero/assets` exists after extraction. Wand uses ImageMagick's native shared library. If installed into a separate prefix, set `MAGICK_HOME` to that prefix and prepend its `lib` directory to `LD_LIBRARY_PATH` before starting Python. [LIBERO-Plus installation and assets](https://github.com/sylvestf/LIBERO-plus)
+The two entry points follow FasterWAM’s benchmark-specific setup convention. [FasterWAM LIBERO installer](https://github.com/hustvl/FasterWAM/blob/main/scripts/setup/install_libero.sh) · [FasterWAM LIBERO-Plus installer](https://github.com/hustvl/FasterWAM/blob/main/scripts/setup/install_libero_plus.sh)
 
 ## Foundation assets
 
