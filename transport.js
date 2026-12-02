@@ -57,13 +57,13 @@ const fragmentShader = `
     float lead = smoothstep(.006 + .012 * upper, .061, x);
     float merge = 1. - smoothstep(source - .050, source + .026, x);
     float opacity = lead * merge * (.39 * core + .12 * vapor) * (.84 + .16 * swell);
-    return vec4(color, opacity);
+    return vec4(color * opacity, opacity);
   }
 
   vec4 layer(vec4 front, vec4 back) {
     float visibleBack = back.a * (1. - front.a);
     float alpha = front.a + visibleBack;
-    return vec4((front.rgb * front.a + back.rgb * visibleBack) / max(alpha, .001), alpha);
+    return vec4(front.rgb + back.rgb * (1. - front.a), alpha);
   }
 
   void main() {
@@ -82,7 +82,7 @@ const fragmentShader = `
     vec4 inlets = vec4(0.);
     if (x < source + .026 && abs(uv.y - center) < .24 && reach >= .001) {
       inlets = layer(tributary(uv, center, source, t, -1.), tributary(uv, center, source, t, 1.));
-      inlets.a *= reach;
+      inlets *= reach;
     }
 
     if (abs(q) > 2.65 || reach < .001) {
@@ -152,7 +152,7 @@ const fragmentShader = `
     float body = density * (.35 + .61 * depth) * (.84 + .16 * broad);
     float opacity = (body * eddy + mist) * intake * (1. - .83 * outlet) * reach * taper;
     vec3 diffuse = mix(vec3(.46, .82, .76), vec3(.51, .67, .91), hue);
-    gl_FragColor = layer(vec4(mix(diffuse, base, density), opacity), inlets);
+    gl_FragColor = layer(vec4(mix(diffuse, base, density) * opacity, opacity), inlets);
   }
 `;
 
@@ -213,7 +213,7 @@ export function createTransport(canvas) {
     antialias: false,
     depth: false,
     stencil: false,
-    premultipliedAlpha: false,
+    premultipliedAlpha: true,
     preserveDrawingBuffer: true,
   });
   let draw = gl && createWater(gl);
