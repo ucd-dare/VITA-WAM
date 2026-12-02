@@ -1,4 +1,4 @@
-import { createTransport } from './transport.js';
+import { createTransport } from './transport.js?v=touch2';
 import { createAlignment } from './alignment.js';
 
 const hero = document.querySelector('.hero');
