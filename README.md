@@ -6,7 +6,7 @@
 
 <p><sup>&#42;</sup> Equal contributors &middot; <sup>&dagger;</sup> Corresponding author</p>
 
-<a href="https://arxiv.org/pdf/2611.31195v1"><ins><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper on arXiv"></ins></a> <a href="https://ucd-dare.github.io/VITA-WAM/"><ins><img src="https://img.shields.io/badge/Project-Website-176760" alt="Project website"></ins></a>
+<a href="https://arxiv.org/pdf/2611.31195v1"><ins><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper on arXiv"></ins></a> <a href="https://ucd-dare.github.io/VITA-WAM/"><ins><img src="https://img.shields.io/badge/Project-Website-176760" alt="Project website"></ins></a> <a href="https://huggingface.co/ucd-dare/VITA-WAM"><ins><img src="https://img.shields.io/badge/Model-Hugging%20Face-orange?logo=huggingface" alt="VITA-WAM checkpoints on Hugging Face"></ins></a>
 
 </div>
 
