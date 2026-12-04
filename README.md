@@ -10,10 +10,10 @@
 
 </div>
 
-VITA-WAM is a world action model whose action model uses **VITA flow matching** to jointly learn source and target representations. The source encodes visual observations, language instructions, and proprioception, while the target encodes demonstrated action chunks. With task context encoded in the source, the action model needs no additional conditioning at each ODE step. During training, **Flow Latent Alignment (FLA)** encourages the source and target manifolds to align, simplifying transport between them. With a single ODE step, VITA-WAM achieves a compiled inference latency of **55.67 ms per action chunk** on a single NVIDIA RTX 4090 and overall success rates of **98.85% on LIBERO-40** and **70.80% on LIBERO-Plus**.
+VITA-WAM is a world action model whose action model uses **VITA flow matching** to jointly learn source and target representations. The source encodes visual observations, language instructions, and proprioception, while the target encodes demonstrated action chunks. With task context encoded in the source, the action model needs no additional conditioning at each ODE step. During training, **Flow Latent Alignment (FLA)** encourages the source and target manifolds to align, simplifying transport between them. With a single ODE step, VITA-WAM generates a 32-action chunk in **55.67 ms under compiled inference** and **62.51 ms under native inference** on a single NVIDIA RTX 4090, achieving **2.10×** and **3.38×** speedups over 10-step Fast-WAM, respectively. VITA-WAM achieves success rates of **98.85% on LIBERO-40 (+1.65 pp)**, **70.80% on LIBERO-Plus (+21.47 pp)**, and **96.25% on real-world Franka tasks (+3.75 pp)**.
 
 <div align="center">
-  <img src="assets/vita-flow-manifold-alignment.png" alt="Figure 1 from VITA-WAM. Conventional flow matching transports Gaussian noise to actions. VITA flow matching jointly learns and aligns the source and target manifolds to simplify the transport paths." width="85%">
+  <img src="assets/vita-wam-ode-steps.gif" alt="Conventional flow matching transports Gaussian noise to actions in 10 ODE steps. During training, VITA aligns observation and action manifolds. At inference, a single ODE step connects them." width="85%">
 </div>
 
 ---
@@ -198,5 +198,13 @@ We thank these teams for contributing their impressive code and models to the co
   archivePrefix={arXiv},
   primaryClass={cs.RO},
   url={https://arxiv.org/abs/2611.31195},
+}
+
+@inproceedings{gao2026vita,
+  title={{VITA}: Vision-to-Action Flow Matching Policy},
+  author={Dechen Gao and Boqi Zhao and Andrew Lee and Ian Chuang and Hanchu Zhou and Hang Wang and Zhe Zhao and Junshan Zhang and Iman Soltani},
+  booktitle={The Fourteenth International Conference on Learning Representations},
+  year={2026},
+  url={https://openreview.net/forum?id=BTe5VLBjPg}
 }
 ```
