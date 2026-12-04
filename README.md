@@ -6,7 +6,7 @@
 
 <p><sup>&#42;</sup> Equal contributors &middot; <sup>&dagger;</sup> Corresponding author</p>
 
-<a href="https://arxiv.org/pdf/2611.31195v1"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper on arXiv"></a> <a href="https://ucd-dare.github.io/VITA-WAM/"><img src="https://img.shields.io/badge/Project-Website-176760" alt="Project website"></a>
+<a href="https://arxiv.org/pdf/2611.31195v1"><ins><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper on arXiv"></ins></a> <a href="https://ucd-dare.github.io/VITA-WAM/"><ins><img src="https://img.shields.io/badge/Project-Website-176760" alt="Project website"></ins></a>
 
 </div>
 
@@ -20,14 +20,15 @@ VITA-WAM is a world action model whose action model uses **VITA flow matching** 
 
 ## Table of Contents
 
-- [Release Progress](#release-progress)
-- [File Structure](#file-structure)
-- [Environment Setup](#environment-setup)
-- [Model Preparation](#model-preparation)
-- [Released Checkpoints](#released-checkpoints)
-- [Evaluation](#evaluation)
-- [Acknowledgments](#acknowledgments)
-- [BibTeX](#bibtex)
+- [<ins>Release Progress</ins>](#release-progress)
+- [<ins>File Structure</ins>](#file-structure)
+- [<ins>Environment Setup</ins>](#environment-setup)
+- [<ins>Dataset Download</ins>](#dataset-download)
+- [<ins>Model Preparation</ins>](#model-preparation)
+- [<ins>Released Checkpoints</ins>](#released-checkpoints)
+- [<ins>Evaluation</ins>](#evaluation)
+- [<ins>Acknowledgments</ins>](#acknowledgments)
+- [<ins>BibTeX</ins>](#bibtex)
 
 ## Release Progress
 
@@ -59,27 +60,66 @@ pip install torch==2.7.1+cu128 torchvision==0.22.1+cu128 --extra-index-url https
 pip install -e .
 ```
 
+## Dataset Download
+
+### LIBERO
+
+These demonstrations were used for training. Downloading them is optional for this inference release. The evaluation setup scripts install the simulator assets separately.
+
+VITA-WAM uses the same preprocessed MuJoCo 3.3.2 LIBERO dataset as FastWAM:
+
+- [<ins>yuanty/LIBERO-fastwam</ins>](https://huggingface.co/datasets/yuanty/LIBERO-fastwam)
+
+Download the four archives and extract them under `data/libero_mujoco3.3.2`:
+
+```bash
+mkdir -p data/libero_mujoco3.3.2
+huggingface-cli download yuanty/LIBERO-fastwam --repo-type dataset \
+  --include 'libero_*_no_noops_lerobot.tar.gz' --local-dir data/libero_mujoco3.3.2
+
+cd data/libero_mujoco3.3.2
+for f in *.tar.gz; do
+  tar -xzf "$f"
+done
+cd ../..
+```
+
+The resulting layout must be:
+
+```text
+data/libero_mujoco3.3.2/
+├── libero_10_no_noops_lerobot/
+├── libero_goal_no_noops_lerobot/
+├── libero_object_no_noops_lerobot/
+└── libero_spatial_no_noops_lerobot/
+```
+
 ## Model Preparation
 
 Set the directory for the Wan VAE, UMT5 encoder, and tokenizer. The trained policy checkpoint supplies both transformer backbones.
 
 ```bash
 mkdir -p checkpoints
-export DIFFSYNTH_MODEL_BASE_PATH="$PWD/checkpoints"
-export DIFFSYNTH_DOWNLOAD_SOURCE=huggingface
+export DIFFSYNTH_MODEL_BASE_PATH="$(pwd)/checkpoints"
 ```
 
-The first evaluation run downloads any missing Wan assets into this directory. Both profiles reuse them.
+To use ModelScope instead, additionally set:
+
+```bash
+export DIFFSYNTH_DOWNLOAD_SOURCE=modelscope
+```
+
+The first evaluation run downloads any missing Wan assets into this directory, using Hugging Face by default. Both profiles reuse them.
 
 ## Released Checkpoints
 
-The K=1 and K=2 policy checkpoints from step 20,000 and their normalization statistics are hosted on Hugging Face. Both policies support LIBERO and LIBERO-Plus. [AnchorZ/VITA-WAM](https://huggingface.co/AnchorZ/VITA-WAM)
+The K=1 and K=2 policy checkpoints from step 20,000 and their normalization statistics are hosted on Hugging Face. Both policies support LIBERO and LIBERO-Plus. [<ins>ucd-dare/VITA-WAM</ins>](https://huggingface.co/ucd-dare/VITA-WAM)
 
-From the repository root, download both profiles. While the model repository is private, sign in first with `huggingface-cli login` using an account with read access.
+From the repository root, download both profiles.
 
 ```bash
 mkdir -p checkpoints
-huggingface-cli download AnchorZ/VITA-WAM \
+huggingface-cli download ucd-dare/VITA-WAM \
   --include 'k1/*' 'k2/*' \
   --local-dir checkpoints
 ```
@@ -113,7 +153,7 @@ bash scripts/setup/install_libero.sh
 Evaluate K=1 across all 40 tasks with 50 trials per task.
 
 ```bash
-bash scripts/evaluate.sh libero --profile k1 \
+bash scripts/evaluate.sh libero --profile k1 --num-gpus 4 \
   --checkpoint checkpoints/k1/step_020000.pt \
   --output results/libero-k1-full
 ```
@@ -129,7 +169,7 @@ bash scripts/setup/install_libero_plus.sh
 Evaluate K=1 across all 10,030 task variants with one trial per variant.
 
 ```bash
-bash scripts/evaluate.sh libero-plus --profile k1 \
+bash scripts/evaluate.sh libero-plus --profile k1 --num-gpus 4 \
   --checkpoint checkpoints/k1/step_020000.pt \
   --output results/libero-plus-k1-full
 ```
@@ -140,10 +180,10 @@ For K=2, use `--profile k2`, select `checkpoints/k2/step_020000.pt`, and choose 
 
 Our codebase is built upon:
 
-- FastWAM: https://github.com/yuantianyuan01/FastWAM
-- Wan2.2: https://github.com/Wan-Video/Wan2.2
-- LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO
-- LIBERO-Plus: https://github.com/sylvestf/LIBERO-plus
+- FastWAM: [<ins>https://github.com/yuantianyuan01/FastWAM</ins>](https://github.com/yuantianyuan01/FastWAM)
+- Wan2.2: [<ins>https://github.com/Wan-Video/Wan2.2</ins>](https://github.com/Wan-Video/Wan2.2)
+- LIBERO: [<ins>https://github.com/Lifelong-Robot-Learning/LIBERO</ins>](https://github.com/Lifelong-Robot-Learning/LIBERO)
+- LIBERO-Plus: [<ins>https://github.com/sylvestf/LIBERO-plus</ins>](https://github.com/sylvestf/LIBERO-plus)
 
 We thank these teams for contributing their impressive code and models to the community.
 

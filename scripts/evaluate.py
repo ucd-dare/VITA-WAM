@@ -49,16 +49,15 @@ def check_result(row, suite, task, trials, identity):
         raise ValueError(f"Invalid episode coverage for {suite} task {task}")
 
 
-def evaluate(args):
-    from hydra.utils import instantiate
+def load_suites():
     from libero.libero import benchmark
-    from vita_wam.datasets.lerobot.utils.normalizer import load_dataset_stats_from_json
-    from vita_wam.eval.episode import run_single_task
-    from vita_wam.utils.pytorch_utils import set_global_seed
-
-    plus = args.benchmark == "libero-plus"
     with contextlib.redirect_stdout(io.StringIO()):
-        suites = {s: benchmark.get_benchmark_dict()[s]() for s in LIBERO_PLUS_SUITES}
+        return {s: benchmark.get_benchmark_dict()[s]() for s in LIBERO_PLUS_SUITES}
+
+
+def evaluate(args):
+    plus = args.benchmark == "libero-plus"
+    suites = load_suites()
     tasks = benchmark_tasks(suites, plus, args.smoke)
     trials = 1 if plus or args.smoke else 50
     identity = {"benchmark": args.benchmark, "profile": args.profile, "smoke": args.smoke,
@@ -78,33 +77,26 @@ def evaluate(args):
     expected_paths = {args.output / "tasks" / suite / f"{i}.json" for suite, i in expected}
     if set((args.output / "tasks").rglob("*.json")) - expected_paths:
         raise ValueError("Results directory contains tasks outside this benchmark selection")
-    device = f"cuda:{args.device}"
-    set_global_seed(42, get_worker_init_fn=False)
-    cfg, model, _ = load_policy(args.profile, args.checkpoint, device)
-    cfg.EVALUATION = {"smoke": args.smoke, "num_trials": trials, "num_inference_steps": cfg.eval_num_inference_steps,
-                      "num_steps_wait": 30, "replan_steps": 10, "binarize_gripper": True}
-    processor = instantiate(cfg.observation.processor).eval()
-    processor.set_normalizer_from_stats(load_dataset_stats_from_json(str(ROOT / "configs/stats" / f"{args.profile}.json")))
+    pending = []
+    for record in tasks:
+        name, index = record["suite"], record["task_index"]
+        path = args.output / "tasks" / name / f"{index}.json"
+        if path.exists():
+            check_result(json.loads(path.read_text()), name, index, trials, identity)
+        else:
+            pending.append(record)
+    workers = min(args.num_gpus, len(pending))
+    if workers == 1:
+        run_tasks(args, args.device, suites, pending, trials, identity)
+    elif workers > 1:
+        from torch.multiprocessing import spawn
+        spawn(run_worker, args=(args, pending, workers, trials, identity), nprocs=workers)
+
     counts = {}
     for record in tasks:
         name, index = record["suite"], record["task_index"]
-        result_file = args.output / "tasks" / name / f"{index}.json"
-        if result_file.exists():
-            row = json.loads(result_file.read_text())
-        else:
-            cfg.EVALUATION.task_suite_name, cfg.EVALUATION.task_id = name, index
-            set_global_seed(42, get_worker_init_fn=False)
-            with trusted_libero_init_state_loading():
-                states = suites[name].get_task_init_states(index)
-            if len(states) < trials:
-                raise ValueError(f"Missing initial states for {name} task {index}")
-            video = args.output / "videos" / name
-            video.mkdir(parents=True, exist_ok=True)
-            row = run_single_task(suites[name].get_task(index), states[:trials], model, processor,
-                                  cfg, video, device)
-            row.update(suite=name, task_index=index, run=identity)
-            check_result(row, name, index, trials, identity)
-            atomic_json(result_file, row)
+        path = args.output / "tasks" / name / f"{index}.json"
+        row = json.loads(path.read_text())
         check_result(row, name, index, trials, identity)
         for group in [name] + ([record["category"]] if plus else []):
             count = counts.setdefault(group, {"successes": 0, "episodes": 0})
@@ -118,6 +110,50 @@ def evaluate(args):
     print(json.dumps(summary, indent=2))
 
 
+def bind_device(device):
+    import torch
+    from vita_wam.eval.renderer import configure_renderer
+    configure_renderer(device)
+    torch.cuda.set_device(device)
+
+
+def run_worker(rank, args, pending, workers, trials, identity):
+    device = args.device + rank
+    bind_device(device)
+    run_tasks(args, device, load_suites(), pending[rank::workers], trials, identity)
+
+
+def run_tasks(args, device_index, suites, tasks, trials, identity):
+    from hydra.utils import instantiate
+    from vita_wam.datasets.lerobot.utils.normalizer import load_dataset_stats_from_json
+    from vita_wam.eval.episode import run_single_task
+    from vita_wam.utils.pytorch_utils import set_global_seed
+
+    device = f"cuda:{device_index}"
+    set_global_seed(42, get_worker_init_fn=False)
+    cfg, model, _ = load_policy(args.profile, args.checkpoint, device)
+    cfg.EVALUATION = {"smoke": args.smoke, "num_trials": trials, "num_inference_steps": cfg.eval_num_inference_steps,
+                      "num_steps_wait": 30, "replan_steps": 10, "binarize_gripper": True}
+    processor = instantiate(cfg.observation.processor).eval()
+    processor.set_normalizer_from_stats(load_dataset_stats_from_json(str(ROOT / "configs/stats" / f"{args.profile}.json")))
+    for record in tasks:
+        name, index = record["suite"], record["task_index"]
+        result_file = args.output / "tasks" / name / f"{index}.json"
+        cfg.EVALUATION.task_suite_name, cfg.EVALUATION.task_id = name, index
+        set_global_seed(42, get_worker_init_fn=False)
+        with trusted_libero_init_state_loading():
+            states = suites[name].get_task_init_states(index)
+        if len(states) < trials:
+            raise ValueError(f"Missing initial states for {name} task {index}")
+        video = args.output / "videos" / name
+        video.mkdir(parents=True, exist_ok=True)
+        row = run_single_task(suites[name].get_task(index), states[:trials], model, processor,
+                              cfg, video, device)
+        row.update(suite=name, task_index=index, run=identity)
+        check_result(row, name, index, trials, identity)
+        atomic_json(result_file, row)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("benchmark", choices=["libero", "libero-plus"])
@@ -125,6 +161,7 @@ def main():
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--device", type=int, default=0, help="Logical CUDA device index")
+    parser.add_argument("--num-gpus", type=int, default=1, help="Number of consecutive logical CUDA devices, starting at --device")
     parser.add_argument("--smoke", action="store_true", help="One trial per suite or Plus category")
     parser.add_argument("--check-cpu", action="store_true", help="Strict CPU policy load with frozen VAE")
     args = parser.parse_args()
@@ -135,8 +172,11 @@ def main():
         return
     if args.output is None:
         parser.error("--output is required for rollouts")
-    from vita_wam.eval.renderer import configure_renderer
-    configure_renderer(args.device)
+    import torch
+    available = torch.cuda.device_count()
+    if args.device < 0 or args.num_gpus < 1 or args.device + args.num_gpus > available:
+        parser.error(f"Requested --device {args.device} --num-gpus {args.num_gpus}, but {available} CUDA devices are visible")
+    bind_device(args.device)
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

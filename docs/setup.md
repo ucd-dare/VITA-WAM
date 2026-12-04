@@ -17,6 +17,6 @@ The two entry points follow FasterWAM’s benchmark-specific setup convention. [
 
 ## Foundation assets
 
-Set `DIFFSYNTH_MODEL_BASE_PATH` to a writable checkpoint directory and `DIFFSYNTH_DOWNLOAD_SOURCE=huggingface`. The runtime fetches the official Wan2.2 VAE, UMT5 encoder, and Wan tokenizer into their model-ID subdirectories. Existing converted VAE and UMT5 safetensors are also supported. Allow space for the two roughly 12 GB policies and the separate foundation assets. Set `DIFFSYNTH_SKIP_DOWNLOAD=true` for an already populated offline installation. [Wan](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B)
+Set `DIFFSYNTH_MODEL_BASE_PATH` to a writable checkpoint directory. Downloads use Hugging Face by default. Set `DIFFSYNTH_DOWNLOAD_SOURCE=modelscope` to use ModelScope. The runtime fetches the official Wan2.2 VAE, UMT5 encoder, and Wan tokenizer into their model-ID subdirectories. Existing converted VAE and UMT5 safetensors are also supported. Allow space for the two roughly 12 GB policies and the separate foundation assets. Set `DIFFSYNTH_SKIP_DOWNLOAD=true` for an already populated offline installation. [Wan](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B)
 
 Run `python -m pytest -q tests` in the vanilla environment.

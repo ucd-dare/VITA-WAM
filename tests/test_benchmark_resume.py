@@ -48,14 +48,25 @@ def test_interrupted_full_libero_resumes_exactly_once(tmp_path, monkeypatch):
     output = tmp_path / "results"
     output.mkdir()
     args = SimpleNamespace(profile="k1", benchmark="libero", checkpoint=checkpoint,
-                           device=0, output=output, smoke=False)
+                           device=0, num_gpus=1, output=output, smoke=False)
     resume = False
     with pytest.raises(InterruptedError):
         driver.evaluate(args)
     assert len(calls) == 2 and not (output / "summary.json").exists()
     resume = True
+    # Resume on three logical devices, exercising the real worker partition and
+    # aggregation while simulating process startup without a GPU.
+    devices = []
+    monkeypatch.setattr(driver, "bind_device", devices.append)
+    def serial_spawn(fn, args, nprocs):
+        for rank in range(nprocs):
+            fn(rank, *args)
+    monkeypatch.setattr("torch.multiprocessing.spawn", serial_spawn)
+    args.device = 1
+    args.num_gpus = 3
     driver.evaluate(args)
     summary = json.loads((output / "summary.json").read_text())
+    assert devices == [1, 2, 3]
     assert len(calls) == len(set(calls)) == 40
     assert (summary["successes"], summary["episodes"]) == (1960, 2000)
 
